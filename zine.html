@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Rak Zine</title>
+<meta name="claude:search" content="Rak Zine adalah galeri zine digital. Pengunjung memilih sampul zine, lalu zine terbuka seperti buku dengan halaman yang bisa dibalik. Tampilan bergaya kertas dan fotokopi, dengan fitur menambah zine sendiri dari gambar.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3ecdd;--ink:#1d1b18;--paper:#fffdf6;--line:#1d1b18;--accent:#d9462b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1a17;--ink:#f1ead9;--paper:#2a2824;--line:#f1ead9}}
+:root[data-theme="dark"]{--bg:#1b1a17;--ink:#f1ead9;--paper:#2a2824;--line:#f1ead9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Courier New",Courier,monospace;min-height:100vh}
+header{padding:28px 20px 8px;max-width:960px;margin:auto}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(2rem,7vw,3.4rem);margin:0;letter-spacing:-1px;transform:rotate(-1.5deg);display:inline-block;background:var(--accent);color:#fff;padding:2px 14px}
+header p{margin:14px 0 0;max-width:520px;line-height:1.5}
+main{max-width:960px;margin:auto;padding:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px}
+.cover{all:unset;cursor:pointer;display:block}
+.cover .c{aspect-ratio:5/7;border:2px solid var(--line);box-shadow:6px 6px 0 var(--line);padding:14px;display:flex;flex-direction:column;justify-content:space-between;transition:transform .2s,box-shadow .2s;color:#1d1b18;overflow:hidden;position:relative}
+.cover:hover .c,.cover:focus-visible .c{transform:translate(-3px,-3px) rotate(-1deg);box-shadow:9px 9px 0 var(--line)}
+.c b{font-family:Georgia,serif;font-size:1.25rem;line-height:1.1}
+.c small{font-size:.72rem}
+.c img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.add{margin-top:44px;border:2px dashed var(--line);padding:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.add input,.add button{font:inherit;color:var(--ink);background:var(--paper);border:2px solid var(--line);padding:8px 10px}
+.add button{cursor:pointer;background:var(--accent);color:#fff}
+.add span{font-size:.8rem;opacity:.75;flex-basis:100%}
+#modal{position:fixed;inset:0;background:rgba(15,14,12,.88);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:20;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#modal.on{display:flex}
+#stage{--w:min(38vw,300px);--h:calc(var(--w)*1.4);width:calc(var(--w)*2);height:var(--h);perspective:1800px;position:relative}
+#book{position:absolute;left:50%;top:0;width:var(--w);height:var(--h);transform-style:preserve-3d;transition:transform .7s}
+.leaf{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.5,0,.2,1)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--paper);color:var(--ink);border:2px solid var(--line);padding:6%;overflow:hidden;font-size:clamp(.55rem,1.7vw,.85rem);line-height:1.45}
+.face.back{transform:rotateY(180deg)}
+.face h2{font-family:Georgia,serif;margin:0 0 .5em;font-size:1.5em;line-height:1.1}
+.face img.p{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.face.cv{display:flex;flex-direction:column;justify-content:space-between;color:#1d1b18}
+.face.cv h2{font-size:2em}
+.pn{position:absolute;bottom:4%;font-size:.8em;opacity:.6}
+.front .pn{right:6%}.back .pn{left:6%}
+.ctrl{margin-top:26px;display:flex;gap:12px;align-items:center;color:#f1ead9;font-size:.9rem}
+.ctrl button{font:inherit;cursor:pointer;background:#fffdf6;color:#1d1b18;border:2px solid #f1ead9;padding:8px 16px}
+.ctrl button:disabled{opacity:.35;cursor:default}
+#x{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px}
+</style>
+</head>
+<body>
+<header>
+<h1>Rak Zine</h1>
+<p>Kumpulan zine digital. Klik sampul untuk membukanya seperti buku, lalu balik halamannya.</p>
+</header>
+<main>
+<div class="grid" id="grid"></div>
+<div class="add">
+<input id="nt" placeholder="Judul zine baru">
+<input id="nf" type="file" accept="image/*" multiple>
+<button id="nb">Tambah ke rak</button>
+<span>Gambar pertama jadi sampul, sisanya halaman (urut nama file). Zine tambahan hanya tampil di peramban ini selama halaman terbuka.</span>
+</div>
+</main>
+<div id="modal" role="dialog" aria-modal="true">
+<div class="ctrl" id="x"><button id="close">Tutup</button></div>
+<div id="stage"><div id="book"></div></div>
+<div class="ctrl"><button id="prev">&larr; Balik</button><span id="pos"></span><button id="next">Lanjut &rarr;</button></div>
+</div>
+<script>
+// Ubah isi daftar ini untuk menambah zine. Halaman bisa teks HTML atau {img:"data:..."}.
+var ZINES=[
+{title:"Catatan Lapak",sub:"zine #1",color:"#f4c95d",pages:[
+"<h2>Selamat datang</h2><p>Buku untuk dibaca bersama. Ambil, baca, kembalikan, atau tinggalkan buku lain.</p>",
+"<h2>Kenapa lapak?</h2><p>Karena ruang baca tidak harus punya dinding. Cukup alas, beberapa buku, dan orang yang mau duduk.</p>",
+"<h2>Cara ikut</h2><p>1. Bawa satu buku.<br>2. Pinjam satu buku.<br>3. Ceritakan pada kawan.</p>",
+"<h2>Sampai jumpa</h2><p>Lapak buka akhir pekan. Kabar terbaru ada di media sosial kami.</p>"]},
+{title:"Suara Muda",sub:"zine #2",color:"#8fd3b6",pages:[
+"<h2>Kami bicara</h2><p>Orang muda tidak hanya menunggu giliran. Kami menyusun cerita, usul, dan rencana sendiri.</p>",
+"<h2>Tiga hal</h2><p>Didengar.<br>Dilibatkan.<br>Dipercaya.</p>",
+"<h2>Mulai dari sini</h2><p>Tulis satu paragraf tentang kampungmu. Tempel di dinding. Ajak tetangga membalas.</p>"]},
+{title:"Menanam Bersama",sub:"zine #3",color:"#f08a6c",pages:[
+"<h2>Tanah</h2><p>Semua kebun bermula dari segenggam tanah dan niat kecil.</p>",
+"<h2>Bibit</h2><p>Bertukar bibit sama dengan bertukar harapan.</p>",
+"<h2>Panen</h2><p>Hasilnya dibagi, ceritanya disebar.</p>",
+"<h2>Lagi</h2><p>Tanam lagi. Ajak yang lain.</p>"]}
+];
+var grid=document.getElementById('grid'),modal=document.getElementById('modal'),book=document.getElementById('book'),stage=document.getElementById('stage');
+var leaves=[],flipped=0,N=0;
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function renderGrid(){
+grid.innerHTML='';
+ZINES.forEach(function(z,i){
+var b=document.createElement('button');b.className='cover';b.setAttribute('aria-label','Buka '+z.title);
+b.innerHTML='<div class="c" style="background:'+z.color+'">'+(z.cover?'<img src="'+z.cover+'" alt="">':'<b>'+esc(z.title)+'</b><small>'+esc(z.sub||'')+'</small>')+'</div>';
+b.onclick=function(){openZine(z)};grid.appendChild(b);});
+}
+function pageHtml(p,n){
+if(typeof p==='object'&&p.img)return '<img class="p" src="'+p.img+'" alt="Halaman '+n+'">';
+return p+'<span class="pn">'+n+'</span>';
+}
+function openZine(z){
+var list=[];
+list.push(z.cover?'<img class="p" src="'+z.cover+'" alt="">':'<h2>'+esc(z.title)+'</h2><small>'+esc(z.sub||'')+'</small>');
+list.push('<p style="margin-top:40%;text-align:center;opacity:.7">'+esc(z.title)+'<br>zine untuk dibaca pelan-pelan</p>');
+z.pages.forEach(function(p){list.push(p)});
+while((list.length+1)%2)list.push('');
+list.push('<p style="margin-top:45%;text-align:center">Terima kasih sudah membaca.</p>');
+N=list.length/2;flipped=0;book.innerHTML='';leaves=[];
+for(var i=0;i<N;i++){
+var l=document.createElement('div');l.className='leaf';
+var fa=2*i,ba=2*i+1;
+function face(idx,cls){
+var d='<div class="face '+cls+(idx===0?' cv':'')+'"'+(idx===0?' style="background:'+z.color+'"':'')+'>';
+var c=list[idx];
+if(idx===0||idx===list.length-1){d+=c}
+else d+=pageHtml(c,idx-1);
+return d+'</div>';}
+l.innerHTML=face(fa,'front')+face(ba,'back');
+(function(i){l.onclick=function(){if(i===flipped)go(1);else if(i===flipped-1)go(-1)}})(i);
+book.appendChild(l);leaves.push(l);}
+modal.classList.add('on');update();
+}
+function go(d){var n=flipped+d;if(n<0||n>N)return;flipped=n;update()}
+function update(){
+leaves.forEach(function(l,i){
+var f=i<flipped;
+l.style.transform=f?'rotateY(-180deg)':'none';
+l.style.zIndex=f?i:N-i;});
+var s=stage.getBoundingClientRect().width/2;
+book.style.transform=flipped===0?'translateX(-50%)':(flipped===N?'translateX(50%)':'translateX(0)');
+book.style.marginLeft='0';
+document.getElementById('prev').disabled=flipped===0;
+document.getElementById('next').disabled=flipped===N;
+document.getElementById('pos').textContent=flipped===0?'Sampul':(flipped===N?'Sampul belakang':'Spread '+flipped+' / '+(N-1));
+}
+document.getElementById('prev').onclick=function(){go(-1)};
+document.getElementById('next').onclick=function(){go(1)};
+document.getElementById('close').onclick=function(){modal.classList.remove('on')};
+document.addEventListener('keydown',function(e){
+if(!modal.classList.contains('on'))return;
+if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);else if(e.key==='Escape')modal.classList.remove('on');});
+document.getElementById('nb').onclick=function(){
+var files=Array.prototype.slice.call(document.getElementById('nf').files).sort(function(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})});
+if(!files.length)return;
+var t=document.getElementById('nt').value.trim()||'Zine baru';
+var urls=files.map(function(f){return URL.createObjectURL(f)});
+ZINES.push({title:t,sub:'tambahan',color:'#d8d2c2',cover:urls[0],pages:urls.slice(1).map(function(u){return{img:u}})});
+document.getElementById('nt').value='';document.getElementById('nf').value='';
+renderGrid();};
+renderGrid();
+</script>
+</body>
+</html>
